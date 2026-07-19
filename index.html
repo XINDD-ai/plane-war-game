@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>飞机大战 - Plane War</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 450px;
+            height: 800px;
+            max-width: 100vw;
+            max-height: 100vh;
+            aspect-ratio: 9/16;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 10px;
+        }
+        
+        /* UI 覆盖层 */
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            z-index: 10;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        /* 开始界面 */
+        #startScreen {
+            text-align: center;
+        }
+        
+        #startScreen h1 {
+            font-size: 48px;
+            color: #00ffff;
+            text-shadow: 0 0 20px #00ffff;
+            margin-bottom: 30px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        @keyframes floatUp {
+            0% {
+                transform: translate(-50%, -50%);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -150%);
+                opacity: 0;
+            }
+        }
+        
+        .high-score-display {
+            font-size: 18px;
+            color: #ffff00;
+            margin-bottom: 20px;
+        }
+        
+        .difficulty-btn {
+            display: block;
+            width: 200px;
+            padding: 15px 30px;
+            margin: 10px auto;
+            font-size: 18px;
+            border: 2px solid #00ffff;
+            background: transparent;
+            color: #00ffff;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-radius: 5px;
+        }
+        
+        .difficulty-btn:hover {
+            background: #00ffff;
+            color: #000;
+            transform: scale(1.05);
+        }
+        
+        .controls-info {
+            margin-top: 30px;
+            font-size: 14px;
+            color: #aaa;
+            line-height: 1.8;
+        }
+        
+        /* 游戏界面 HUD */
+        #gameHUD {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+        
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px;
+            color: white;
+            font-size: 16px;
+        }
+        
+        .health-bar {
+            width: 150px;
+            height: 20px;
+            background: #333;
+            border: 2px solid #fff;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(to right, #ff0000, #ffff00, #00ff00);
+            transition: width 0.3s;
+        }
+        
+        .shield-indicator {
+            color: #00ffff;
+            font-weight: bold;
+        }
+        
+        .wave-info {
+            text-align: center;
+            font-size: 20px;
+            color: #ffff00;
+        }
+        
+        /* 暂停界面 */
+        #pauseScreen h2 {
+            font-size: 36px;
+            color: #ffff00;
+            margin-bottom: 30px;
+        }
+        
+        /* 游戏结束界面 */
+        #gameOverScreen {
+            text-align: center;
+        }
+        
+        #gameOverScreen h2 {
+            font-size: 48px;
+            color: #ff0000;
+            text-shadow: 0 0 20px #ff0000;
+            margin-bottom: 20px;
+        }
+        
+        .score-display {
+            font-size: 24px;
+            margin: 10px 0;
+        }
+        
+        .high-score {
+            color: #ffff00;
+        }
+        
+        .restart-btn {
+            display: block;
+            width: 200px;
+            padding: 15px 30px;
+            margin: 30px auto;
+            font-size: 20px;
+            border: 2px solid #00ff00;
+            background: transparent;
+            color: #00ff00;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-radius: 5px;
+        }
+        
+        .restart-btn:hover {
+            background: #00ff00;
+            color: #000;
+            transform: scale(1.05);
+        }
+        
+        /* 移动端提示 */
+        .mobile-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #666;
+            font-size: 12px;
+            text-align: center;
+        }
+        
+        /* 炸弹按钮 */
+        #bombButton {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff6600, #ff0000);
+            border: 3px solid #ffff00;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 15px rgba(255, 100, 0, 0.5);
+            transition: all 0.3s;
+            z-index: 6;
+        }
+        
+        #bombButton:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px rgba(255, 100, 0, 0.8);
+        }
+        
+        #bombButton:active {
+            transform: scale(0.95);
+        }
+        
+        #bombButton:disabled {
+            background: #333;
+            border-color: #666;
+            color: #666;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+        
+        .bomb-count {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #00ffff;
+            color: #000;
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 14px;
+            border: 2px solid #000;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="450" height="800"></canvas>
+        
+        <!-- 游戏内 HUD -->
+        <div id="gameHUD" class="hidden">
+            <div class="hud-top">
+                <div>
+                    <div>分数: <span id="scoreDisplay">0</span></div>
+                    <div class="high-score">最高分: <span id="highScoreDisplay">0</span></div>
+                </div>
+                <div class="wave-info">第 <span id="waveDisplay">1</span> 波</div>
+                <div>
+                    <div>护盾: <span id="shieldDisplay" class="shield-indicator">无</span></div>
+                    <div class="health-bar">
+                        <div class="health-fill" id="healthFill"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 开始界面 -->
+        <div id="startScreen" class="ui-overlay">
+            <h1>🎮 飞机大战</h1>
+            <div class="high-score-display">历史最高分: <span id="startHighScore">0</span></div>
+            <button class="difficulty-btn" onclick="startGame('easy')">简单</button>
+            <button class="difficulty-btn" onclick="startGame('normal')">普通</button>
+            <button class="difficulty-btn" onclick="startGame('hard')">困难</button>
+            <div class="controls-info">
+                <p>🎯 玩法说明：</p>
+                <p>↑↓←→ 或 WASD 移动飞机</p>
+                <p>空格键 发射子弹（按住连发）</p>
+                <p>B 键或点击 💣 按钮使用炸弹（清除所有小敌机，BOSS除外）</p>
+                <p>P / Esc 暂停游戏</p>
+                <p>🔥火球=火力增强 🛡️盾牌=护盾 ❤️红心=回血 💣炸弹=增加炸弹</p>
+                <p>击败大型敌机必定掉落道具，小型敌机有概率掉落</p>
+                <p>击败所有敌机进入下一波，每 5 波出现 BOSS</p>
+            </div>
+            <div class="mobile-hint">移动端支持触摸拖动控制</div>
+        </div>
+        
+        <!-- 暂停界面 -->
+        <div id="pauseScreen" class="ui-overlay hidden">
+            <h2>⏸️ 游戏暂停</h2>
+            <button class="difficulty-btn" onclick="resumeGame()">继续游戏</button>
+            <button class="difficulty-btn" onclick="restartGame()">重新开始</button>
+        </div>
+        
+        <!-- 游戏结束界面 -->
+        <div id="gameOverScreen" class="ui-overlay hidden">
+            <h2>💥 游戏结束</h2>
+            <div class="score-display">最终得分: <span id="finalScore">0</span></div>
+            <div class="score-display high-score">历史最高: <span id="finalHighScore">0</span></div>
+            <button class="restart-btn" onclick="restartGame()">重新开始</button>
+        </div>
+        
+        <!-- 炸弹按钮 -->
+        <button id="bombButton" onclick="useBomb()" style="display: none;">
+            💣
+            <span class="bomb-count" id="bombCount">3</span>
+        </button>
+    </div>
+
+<script>
+// ========================================
+// 游戏配置与全局变量
+// ========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 游戏状态
+const GameState = {
+    START: 'start',
+    PLAYING: 'playing',
+    PAUSED: 'paused',
+    GAMEOVER: 'gameover'
+};
+
+let currentState = GameState.START;
+let difficulty = 'normal';
+let score = 0;
+let highScore = parseInt(localStorage.getItem('planeWarHighScore')) || 0;
+let wave = 1;
+let enemiesKilled = 0;
+let enemiesPerWave = 10;
+
+// 游戏对象数组
+let bullets = [];
+let enemies = [];
+let powerUps = [];
+let particles = [];
+let stars = [];
+
+// 对象池
+const bulletPool = [];
+const enemyPool = [];
+const particlePool = [];
+const MAX_POOL_SIZE = 100;
+
+// 玩家
+let player = null;
+
+// 输入状态
+const keys = {};
+let mouseX = 0;
+let mouseY = 0;
+let isTouch = false;
+
+// 游戏循环
+let lastTime = 0;
+let deltaTime = 0;
+let animationId = null;
+
+// 音频上下文
+let audioContext = null;
+let bossMusicPlaying = false;
+let bossMusicOscillator = null;
+
+// 炸弹系统
+let bombCount = 3;
+const MAX_BOMBS = 3;
+
+// 难度设置
+const difficultySettings = {
+    easy: {
+        enemySpeed: 1,
+        enemySpawnRate: 2000,
+        playerHealth: 100,
+        enemyHealth: 1
+    },
+    normal: {
+        enemySpeed: 1.5,
+        enemySpawnRate: 1500,
+        playerHealth: 80,
+        enemyHealth: 1.5
+    },
+    hard: {
+        enemySpeed: 2,
+        enemySpawnRate: 1000,
+        playerHealth: 60,
+        enemyHealth: 2
+    }
+};
+
+// ========================================
+// 音频系统（Web Audio API）
+// ========================================
+function initAudio() {
+    if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+}
+
+function playSound(type) {
+    if (!audioContext) return;
+    
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    switch(type) {
+        case 'shoot':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(300, audioContext.currentTime + 0.08);
+            gainNode.gain.setValueAtTime(0.03, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.08);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.08);
+            break;
+        case 'explosion_small':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(80, audioContext.currentTime + 0.15);
+            gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.15);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.15);
+            break;
+        case 'explosion_medium':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.2);
+            gainNode.gain.setValueAtTime(0.06, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.2);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.2);
+            break;
+        case 'explosion_large':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(120, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(40, audioContext.currentTime + 0.25);
+            gainNode.gain.setValueAtTime(0.07, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.25);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.25);
+            break;
+        case 'explosion_boss':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(100, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(30, audioContext.currentTime + 0.4);
+            gainNode.gain.setValueAtTime(0.08, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.4);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.4);
+            break;
+        case 'powerup_fire':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(400, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(700, audioContext.currentTime + 0.12);
+            gainNode.gain.setValueAtTime(0.04, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.12);
+            break;
+        case 'powerup_shield':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(500, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(650, audioContext.currentTime + 0.15);
+            gainNode.gain.setValueAtTime(0.04, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.15);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.15);
+            break;
+        case 'powerup_health':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(800, audioContext.currentTime + 0.12);
+            gainNode.gain.setValueAtTime(0.04, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.12);
+            break;
+        case 'powerup_bomb':
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(250, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(350, audioContext.currentTime + 0.2);
+            gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.2);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.2);
+            break;
+        case 'bomb_use':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(60, audioContext.currentTime + 0.3);
+            gainNode.gain.setValueAtTime(0.06, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.3);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.3);
+            break;
+        case 'hit':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(250, audioContext.currentTime);
+            gainNode.gain.setValueAtTime(0.03, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.08);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.08);
+            break;
+        case 'boss_appear':
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(100, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(130, audioContext.currentTime + 0.4);
+            gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.4);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.4);
+            break;
+    }
+}
+
+// BOSS背景音乐
+function startBossMusic() {
+    if (!audioContext || bossMusicPlaying) return;
+    
+    bossMusicPlaying = true;
+    bossMusicOscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    bossMusicOscillator.type = 'sawtooth';
+    bossMusicOscillator.frequency.setValueAtTime(55, audioContext.currentTime); // 低音A
+    
+    // 创建节奏感
+    const lfo = audioContext.createOscillator();
+    const lfoGain = audioContext.createGain();
+    lfo.frequency.setValueAtTime(2, audioContext.currentTime); // 2Hz的节奏
+    lfoGain.gain.setValueAtTime(10, audioContext.currentTime);
+    
+    lfo.connect(lfoGain);
+    lfoGain.connect(bossMusicOscillator.frequency);
+    
+    bossMusicOscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    gainNode.gain.setValueAtTime(0.08, audioContext.currentTime);
+    
+    bossMusicOscillator.start(audioContext.currentTime);
+    lfo.start(audioContext.currentTime);
+    
+    // 保存引用以便停止
+    bossMusicOscillator.lfo = lfo;
+    bossMusicOscillator.gainNode = gainNode;
+}
+
+function stopBossMusic() {
+    if (bossMusicOscillator && bossMusicPlaying) {
+        bossMusicOscillator.gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.5);
+        setTimeout(() => {
+            if (bossMusicOscillator) {
+                bossMusicOscillator.stop();
+                bossMusicOscillator.lfo.stop();
+            }
+            bossMusicPlaying = false;
+            bossMusicOscillator = null;
+        }, 500);
+    }
+}
+
+// ========================================
+// 对象池管理
+// ========================================
+function getFromPool(pool, createFn) {
+    if (pool.length > 0) {
+        return pool.pop();
+    }
+    return createFn();
+}
+
+function returnToPool(pool, obj, maxPoolSize) {
+    if (pool.length < maxPoolSize) {
+        pool.push(obj);
+    }
+}
+
+// ========================================
+// 粒子系统
+// ========================================
+class Particle {
+    constructor() {
+        this.reset();
+    }
+    
+    reset() {
+        this.x = 0;
+        this.y = 0;
+        this.vx = 0;
+        this.vy = 0;
+        this.life = 0;
+        this.maxLife = 0;
+        this.size = 0;
+        this.color = '';
+        this.active = false;
+    }
+    
+    init(x, y, color, size, speed, life) {
+        this.x = x;
+        this.y = y;
+        const angle = Math.random() * Math.PI * 2;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.color = color;
+        this.size = size;
+        this.life = life;
+        this.maxLife = life;
+        this.active = true;
+    }
+    
+    update() {
+        if (!this.active) return;
+        
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life--;
+        
+        if (this.life <= 0) {
+            this.active = false;
+        }
+    }
+    
+    draw() {
+        if (!this.active) return;
+        
+        const alpha = this.life / this.maxLife;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+}
+
+function createExplosion(x, y, color, count = 20) {
+    for (let i = 0; i < count; i++) {
+        const particle = getFromPool(particlePool, () => new Particle());
+        particle.init(x, y, color, Math.random() * 3 + 1, Math.random() * 5 + 2, 30 + Math.random() * 20);
+        particles.push(particle);
+    }
+}
+
+// ========================================
+// 星空背景
+// ========================================
+class Star {
+    constructor() {
+        this.reset();
+    }
+    
+    reset() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 2 + 0.5;
+        this.speed = Math.random() * 2 + 0.5;
+        this.brightness = Math.random();
+    }
+    
+    update() {
+        this.y += this.speed;
+        if (this.y > canvas.height) {
+            this.y = 0;
+            this.x = Math.random() * canvas.width;
+        }
+    }
+    
+    draw() {
+        ctx.fillStyle = `rgba(255, 255, 255, ${this.brightness})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function initStars() {
+    stars = [];
+    for (let i = 0; i < 100; i++) {
+        stars.push(new Star());
+    }
+}
+
+// ========================================
+// 子弹类
+// ========================================
+class Bullet {
+    constructor() {
+        this.reset();
+    }
+    
+    reset() {
+        this.x = 0;
+        this.y = 0;
+        this.width = 4;
+        this.height = 12;
+        this.speed = 10;
+        this.damage = 1;
+        this.active = false;
+        this.isEnemy = false;
+    }
+    
+    init(x, y, damage = 1, isEnemy = false) {
+        this.x = x;
+        this.y = y;
+        this.damage = damage;
+        this.isEnemy = isEnemy;
+        this.speed = isEnemy ? 5 : -10;
+        this.active = true;
+    }
+    
+    update() {
+        if (!this.active) return;
+        
+        this.y += this.speed;
+        
+        // 超出屏幕
+        if (this.y < -20 || this.y > canvas.height + 20) {
+            this.active = false;
+        }
+    }
+    
+    draw() {
+        if (!this.active) return;
+        
+        if (this.isEnemy) {
+            // 敌方子弹（红色）
+            ctx.fillStyle = '#ff3333';
+            ctx.shadowColor = '#ff0000';
+        } else {
+            // 玩家子弹（黄色）
+            ctx.fillStyle = '#ffff00';
+            ctx.shadowColor = '#ffff00';
+        }
+        
+        ctx.shadowBlur = 10;
+        ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+        ctx.shadowBlur = 0;
+    }
+}
+
+// ========================================
+// 玩家类
+// ========================================
+class Player {
+    constructor() {
+        this.width = 40;
+        this.height = 50;
+        this.x = canvas.width / 2;
+        this.y = canvas.height - 100;
+        this.speed = 6;
+        this.health = 100;
+        this.maxHealth = 100;
+        this.firePower = 1;
+        this.fireRate = 200;
+        this.lastShot = 0;
+        this.shield = false;
+        this.shieldTime = 0;
+        this.autoShoot = false;
+        this.invincible = false;
+        this.invincibleTime = 0;
+    }
+    
+    update(deltaTime) {
+        // 移动控制
+        if (keys['ArrowLeft'] || keys['KeyA']) {
+            this.x -= this.speed;
+        }
+        if (keys['ArrowRight'] || keys['KeyD']) {
+            this.x += this.speed;
+        }
+        if (keys['ArrowUp'] || keys['KeyW']) {
+            this.y -= this.speed;
+        }
+        if (keys['ArrowDown'] || keys['KeyS']) {
+            this.y += this.speed;
+        }
+        
+        // 触摸控制
+        if (isTouch) {
+            this.x += (mouseX - this.x) * 0.1;
+            this.y += (mouseY - this.y) * 0.1;
+        }
+        
+        // 边界限制
+        this.x = Math.max(this.width / 2, Math.min(canvas.width - this.width / 2, this.x));
+        this.y = Math.max(this.height / 2, Math.min(canvas.height - this.height / 2, this.y));
+        
+        // 射击
+        if (keys['Space'] || this.autoShoot) {
+            this.shoot();
+        }
+        
+        // 护盾倒计时
+        if (this.shield) {
+            this.shieldTime -= deltaTime;
+            if (this.shieldTime <= 0) {
+                this.shield = false;
+            }
+        }
+        
+        // 无敌时间
+        if (this.invincible) {
+            this.invincibleTime -= deltaTime;
+            if (this.invincibleTime <= 0) {
+                this.invincible = false;
+            }
+        }
+    }
+    
+    shoot() {
+        const now = Date.now();
+        if (now - this.lastShot < this.fireRate) return;
+        
+        this.lastShot = now;
+        playSound('shoot');
+        
+        // 根据火力等级发射子弹
+        if (this.firePower >= 1) {
+            const bullet = getFromPool(bulletPool, () => new Bullet());
+            bullet.init(this.x, this.y - this.height / 2, 1);
+            bullets.push(bullet);
+        }
+        
+        if (this.firePower >= 2) {
+            const bullet1 = getFromPool(bulletPool, () => new Bullet());
+            bullet1.init(this.x - 15, this.y - this.height / 2 + 10, 1);
+            const bullet2 = getFromPool(bulletPool, () => new Bullet());
+            bullet2.init(this.x + 15, this.y - this.height / 2 + 10, 1);
+            bullets.push(bullet1, bullet2);
+        }
+        
+        if (this.firePower >= 3) {
+            const bullet1 = getFromPool(bulletPool, () => new Bullet());
+            bullet1.init(this.x - 25, this.y, 0.8);
+            const bullet2 = getFromPool(bulletPool, () => new Bullet());
+            bullet2.init(this.x + 25, this.y, 0.8);
+            bullet1.speed = -9;
+            bullet2.speed = -9;
+            bullets.push(bullet1, bullet2);
+        }
+    }
+    
+    draw() {
+        ctx.save();
+        
+        // 闪烁效果（无敌状态）
+        if (this.invincible && Math.floor(Date.now() / 100) % 2 === 0) {
+            ctx.globalAlpha = 0.5;
+        }
+        
+        // 护盾效果
+        if (this.shield) {
+            ctx.strokeStyle = `rgba(0, 255, 255, ${0.5 + Math.sin(Date.now() / 100) * 0.3})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 35, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        
+        // 绘制飞机主体
+        ctx.fillStyle = '#00ffff';
+        ctx.shadowColor = '#00ffff';
+        ctx.shadowBlur = 15;
+        
+        // 机身
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y - this.height / 2);
+        ctx.lineTo(this.x - this.width / 2, this.y + this.height / 2);
+        ctx.lineTo(this.x, this.y + this.height / 3);
+        ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+        ctx.closePath();
+        ctx.fill();
+        
+        // 驾驶舱
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y - 5, 8, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // 引擎火焰
+        ctx.fillStyle = '#ff6600';
+        ctx.shadowColor = '#ff3300';
+        const flameHeight = 10 + Math.random() * 5;
+        ctx.beginPath();
+        ctx.moveTo(this.x - 10, this.y + this.height / 2);
+        ctx.lineTo(this.x, this.y + this.height / 2 + flameHeight);
+        ctx.lineTo(this.x + 10, this.y + this.height / 2);
+        ctx.closePath();
+        ctx.fill();
+        
+        ctx.restore();
+    }
+    
+    takeDamage(amount) {
+        if (this.invincible) return;
+        
+        if (this.shield) {
+            this.shield = false;
+            this.invincible = true;
+            this.invincibleTime = 1000;
+            playSound('hit');
+            return;
+        }
+        
+        this.health -= amount;
+        playSound('hit');
+        
+        if (this.health <= 0) {
+            this.health = 0;
+            gameOver();
+        } else {
+            this.invincible = true;
+            this.invincibleTime = 1000;
+        }
+    }
+    
+    heal(amount) {
+        this.health = Math.min(this.maxHealth, this.health + amount);
+    }
+}
+
+// ========================================
+// 敌机类
+// ========================================
+class Enemy {
+    constructor() {
+        this.reset();
+    }
+    
+    reset() {
+        this.x = 0;
+        this.y = 0;
+        this.width = 0;
+        this.height = 0;
+        this.health = 0;
+        this.speed = 0;
+        this.score = 0;
+        this.type = '';
+        this.active = false;
+        this.lastShot = 0;
+        this.fireRate = 1000;
+        this.movePattern = 0;
+        this.moveTimer = 0;
+    }
+    
+    init(type) {
+        this.type = type;
+        this.x = Math.random() * (canvas.width - 60) + 30;
+        this.y = -50;
+        
+        switch(type) {
+            case 'small':
+                this.width = 30;
+                this.height = 30;
+                this.health = difficultySettings[difficulty].enemyHealth;
+                this.speed = difficultySettings[difficulty].enemySpeed * 2;
+                this.score = 10;
+                this.fireRate = 2000;
+                break;
+            case 'medium':
+                this.width = 45;
+                this.height = 45;
+                this.health = difficultySettings[difficulty].enemyHealth * 3;
+                this.speed = difficultySettings[difficulty].enemySpeed * 1.5;
+                this.score = 30;
+                this.fireRate = 1500;
+                break;
+            case 'large':
+                this.width = 60;
+                this.height = 60;
+                this.health = difficultySettings[difficulty].enemyHealth * 8;
+                this.speed = difficultySettings[difficulty].enemySpeed;
+                this.score = 50;
+                this.fireRate = 1000;
+                break;
+            case 'boss':
+                this.width = 100;
+                this.height = 80;
+                this.health = difficultySettings[difficulty].enemyHealth * 30;
+                this.speed = difficultySettings[difficulty].enemySpeed * 0.5;
+                this.score = 500;
+                this.fireRate = 500;
+                this.x = canvas.width / 2;
+                break;
+        }
+        
+        this.active = true;
+        this.movePattern = Math.floor(Math.random() * 3);
+        this.moveTimer = 0;
+    }
+    
+    update(deltaTime) {
+        if (!this.active) return;
+        
+        // 移动模式
+        this.moveTimer += deltaTime;
+        
+        if (this.type === 'boss') {
+            // BOSS 在顶部左右移动
+            this.x += Math.sin(this.moveTimer / 500) * 3;
+            this.y = 80 + Math.sin(this.moveTimer / 1000) * 20;
+        } else {
+            // 普通敌机向下移动
+            this.y += this.speed;
+            
+            // 添加一些横向移动
+            if (this.movePattern === 1) {
+                this.x += Math.sin(this.moveTimer / 300) * 2;
+            } else if (this.movePattern === 2) {
+                this.x += Math.cos(this.moveTimer / 400) * 1.5;
+            }
+        }
+        
+        // 边界限制
+        this.x = Math.max(this.width / 2, Math.min(canvas.width - this.width / 2, this.x));
+        
+        // 超出屏幕
+        if (this.y > canvas.height + 50 && this.type !== 'boss') {
+            this.active = false;
+        }
+        
+        // 射击（BOSS 和大型敌机）
+        if (this.type === 'boss' || this.type === 'large') {
+            const now = Date.now();
+            if (now - this.lastShot > this.fireRate) {
+                this.shoot();
+                this.lastShot = now;
+            }
+        }
+    }
+    
+    shoot() {
+        const bullet = getFromPool(bulletPool, () => new Bullet());
+        bullet.init(this.x, this.y + this.height / 2, 1, true);
+        bullets.push(bullet);
+        
+        // BOSS 发射多个子弹
+        if (this.type === 'boss') {
+            const bullet1 = getFromPool(bulletPool, () => new Bullet());
+            bullet1.init(this.x - 30, this.y + this.height / 2, 1, true);
+            const bullet2 = getFromPool(bulletPool, () => new Bullet());
+            bullet2.init(this.x + 30, this.y + this.height / 2, 1, true);
+            bullets.push(bullet1, bullet2);
+        }
+    }
+    
+    draw() {
+        if (!this.active) return;
+        
+        ctx.save();
+        
+        // 根据类型选择颜色
+        let color;
+        switch(this.type) {
+            case 'small':
+                color = '#ff4444';
+                break;
+            case 'medium':
+                color = '#ff8800';
+                break;
+            case 'large':
+                color = '#ffaa00';
+                break;
+            case 'boss':
+                color = '#ff0000';
+                break;
+        }
+        
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+        
+        // 绘制敌机
+        if (this.type === 'boss') {
+            // BOSS 造型
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y + this.height / 2);
+            ctx.lineTo(this.x - this.width / 2, this.y - this.height / 2);
+            ctx.lineTo(this.x, this.y - this.height / 3);
+            ctx.lineTo(this.x + this.width / 2, this.y - this.height / 2);
+            ctx.closePath();
+            ctx.fill();
+            
+            // BOSS 核心
+            ctx.fillStyle = '#ffff00';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 20, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 血条
+            const healthPercent = this.health / (difficultySettings[difficulty].enemyHealth * 30);
+            ctx.fillStyle = '#333';
+            ctx.fillRect(this.x - 50, this.y - 60, 100, 10);
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(this.x - 50, this.y - 60, 100 * healthPercent, 10);
+        } else {
+            // 普通敌机造型
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y + this.height / 2);
+            ctx.lineTo(this.x - this.width / 2, this.y - this.height / 2);
+            ctx.lineTo(this.x, this.y - this.height / 4);
+            ctx.lineTo(this.x + this.width / 2, this.y - this.height / 2);
+            ctx.closePath();
+            ctx.fill();
+        }
+        
+        ctx.restore();
+    }
+    
+    takeDamage(amount) {
+        this.health -= amount;
+        playSound('hit');
+        
+        if (this.health <= 0) {
+            this.destroy();
+        }
+    }
+    
+    destroy() {
+        this.active = false;
+        score += this.score;
+        enemiesKilled++;
+        
+        // 根据敌机类型播放不同的爆炸音效
+        switch(this.type) {
+            case 'small':
+                playSound('explosion_small');
+                break;
+            case 'medium':
+                playSound('explosion_medium');
+                break;
+            case 'large':
+                playSound('explosion_large');
+                break;
+            case 'boss':
+                playSound('explosion_boss');
+                stopBossMusic(); // 停止BOSS背景音乐
+                break;
+        }
+        
+        // 爆炸特效
+        const color = this.type === 'boss' ? '#ff0000' : 
+                     this.type === 'large' ? '#ffaa00' :
+                     this.type === 'medium' ? '#ff8800' : '#ff4444';
+        const particleCount = this.type === 'boss' ? 50 : 
+                             this.type === 'large' ? 35 : 
+                             this.type === 'medium' ? 25 : 15;
+        createExplosion(this.x, this.y, color, particleCount);
+        
+        // 大型敌机必定掉落道具，小型和中等敌机有概率掉落
+        if (this.type === 'large' || Math.random() < 0.15) {
+            spawnPowerUp(this.x, this.y);
+        }
+        
+        // 检查是否完成波次
+        checkWaveProgress();
+    }
+}
+
+// ========================================
+// 道具类
+// ========================================
+class PowerUp {
+    constructor() {
+        this.reset();
+    }
+    
+    reset() {
+        this.x = 0;
+        this.y = 0;
+        this.width = 30;
+        this.height = 30;
+        this.speed = 3;
+        this.type = '';
+        this.active = false;
+    }
+    
+    init(x, y) {
+        this.x = x;
+        this.y = y;
+        this.speed = 2;
+        
+        // 随机类型
+        const types = ['fire', 'shield', 'health', 'bomb'];
+        this.type = types[Math.floor(Math.random() * types.length)];
+        
+        this.active = true;
+    }
+    
+    update() {
+        if (!this.active) return;
+        
+        this.y += this.speed;
+        
+        if (this.y > canvas.height + 30) {
+            this.active = false;
+        }
+    }
+    
+    draw() {
+        if (!this.active) return;
+        
+        ctx.save();
+        ctx.font = '36px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowBlur = 20;
+        
+        // 绘制道具背景圈
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 25, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // 绘制道具图标
+        switch(this.type) {
+            case 'fire':
+                ctx.fillStyle = '#ff00ff';
+                ctx.shadowColor = '#ff00ff';
+                ctx.fillText('🔥', this.x, this.y);
+                break;
+            case 'shield':
+                ctx.fillStyle = '#00ffff';
+                ctx.shadowColor = '#00ffff';
+                ctx.fillText('🛡️', this.x, this.y);
+                break;
+            case 'health':
+                ctx.fillStyle = '#00ff00';
+                ctx.shadowColor = '#00ff00';
+                ctx.fillText('❤️', this.x, this.y);
+                break;
+            case 'bomb':
+                ctx.fillStyle = '#ffff00';
+                ctx.shadowColor = '#ffff00';
+                ctx.fillText('💣', this.x, this.y);
+                break;
+        }
+        
+        ctx.restore();
+    }
+    
+    collect() {
+        this.active = false;
+        
+        let message = '';
+        let color = '';
+        
+        switch(this.type) {
+            case 'fire':
+                playSound('powerup_fire');
+                player.firePower = Math.min(3, player.firePower + 1);
+                message = '🔥 火力增强！';
+                color = '#ff00ff';
+                break;
+            case 'shield':
+                playSound('powerup_shield');
+                player.shield = true;
+                player.shieldTime = 10000;
+                message = '🛡️ 护盾激活！';
+                color = '#00ffff';
+                break;
+            case 'health':
+                playSound('powerup_health');
+                player.heal(30);
+                message = '❤️ 生命恢复！';
+                color = '#00ff00';
+                break;
+            case 'bomb':
+                playSound('powerup_bomb');
+                bombCount = Math.min(MAX_BOMBS, bombCount + 1);
+                updateHUD();
+                message = '💣 炸弹+1！';
+                color = '#ffff00';
+                break;
+        }
+        
+        if (message) {
+            showPowerUpNotification(message, color);
+        }
+    }
+}
+
+function spawnPowerUp(x, y) {
+    const powerUp = new PowerUp();
+    powerUp.init(x, y);
+    powerUps.push(powerUp);
+}
+
+// ========================================
+// 碰撞检测
+// ========================================
+function checkCollision(obj1, obj2) {
+    return Math.abs(obj1.x - obj2.x) < (obj1.width + obj2.width) / 2 &&
+           Math.abs(obj1.y - obj2.y) < (obj1.height + obj2.height) / 2;
+}
+
+// ========================================
+// 波次管理
+// ========================================
+let enemySpawnTimer = 0;
+let bossSpawned = false;
+
+function spawnEnemy() {
+    // 每 5 波出现 BOSS
+    if (wave % 5 === 0 && !bossSpawned) {
+        const boss = getFromPool(enemyPool, () => new Enemy());
+        boss.init('boss');
+        enemies.push(boss);
+        bossSpawned = true;
+        playSound('boss_appear'); // BOSS出场音效
+        startBossMusic(); // 开始BOSS背景音乐
+        return;
+    }
+    
+    // 普通敌机生成
+    const now = Date.now();
+    if (now - enemySpawnTimer > difficultySettings[difficulty].enemySpawnRate) {
+        enemySpawnTimer = now;
+        
+        // 根据波次增加敌机类型
+        let type = 'small';
+        if (wave >= 3 && Math.random() < 0.3) {
+            type = 'medium';
+        }
+        if (wave >= 5 && Math.random() < 0.15) {
+            type = 'large';
+        }
+        
+        const enemy = getFromPool(enemyPool, () => new Enemy());
+        enemy.init(type);
+        enemies.push(enemy);
+    }
+}
+
+function checkWaveProgress() {
+    if (bossSpawned) {
+        // 检查是否击败 BOSS
+        const bossAlive = enemies.some(e => e.active && e.type === 'boss');
+        if (!bossAlive) {
+            nextWave();
+        }
+    } else if (enemiesKilled >= enemiesPerWave) {
+        // 检查是否击败足够的敌机
+        const enemiesAlive = enemies.filter(e => e.active).length;
+        if (enemiesAlive === 0) {
+            nextWave();
+        }
+    }
+}
+
+function nextWave() {
+    wave++;
+    enemiesKilled = 0;
+    bossSpawned = false;
+    enemiesPerWave = 10 + wave * 2;
+    
+    // 增加难度
+    difficultySettings[difficulty].enemySpeed += 0.1;
+    difficultySettings[difficulty].enemySpawnRate = Math.max(500, 1500 - wave * 50);
+    
+    // 回复一些生命值
+    player.heal(20);
+    
+    // 显示波次提示
+    showWaveNotification();
+}
+
+function showWaveNotification() {
+    const notification = document.createElement('div');
+    notification.textContent = `第 ${wave} 波`;
+    notification.style.cssText = `
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 48px;
+        color: #ffff00;
+        text-shadow: 0 0 20px #ffff00;
+        z-index: 100;
+        animation: pulse 0.5s ease-out;
+    `;
+    document.getElementById('gameContainer').appendChild(notification);
+    
+    setTimeout(() => notification.remove(), 1500);
+}
+
+function showPowerUpNotification(message, color) {
+    const notification = document.createElement('div');
+    notification.textContent = message;
+    notification.style.cssText = `
+        position: absolute;
+        top: 20%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 28px;
+        color: ${color};
+        text-shadow: 0 0 15px ${color};
+        z-index: 100;
+        animation: floatUp 1.5s ease-out forwards;
+    `;
+    document.getElementById('gameContainer').appendChild(notification);
+    
+    setTimeout(() => notification.remove(), 1500);
+}
+
+// ========================================
+// 游戏循环
+// ========================================
+function gameLoop(timestamp) {
+    if (currentState !== GameState.PLAYING) return;
+    
+    deltaTime = timestamp - lastTime;
+    lastTime = timestamp;
+    
+    // 清空画布
+    ctx.fillStyle = '#0a0a1a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // 更新和绘制星空
+    stars.forEach(star => {
+        star.update();
+        star.draw();
+    });
+    
+    // 生成敌机
+    spawnEnemy();
+    
+    // 更新和绘制玩家
+    player.update(deltaTime);
+    player.draw();
+    
+    // 更新和绘制子弹
+    bullets = bullets.filter(bullet => {
+        bullet.update();
+        bullet.draw();
+        
+        // 子弹与敌机碰撞
+        if (!bullet.isEnemy && bullet.active) {
+            for (let enemy of enemies) {
+                if (enemy.active && checkCollision(bullet, enemy)) {
+                    bullet.active = false;
+                    enemy.takeDamage(bullet.damage);
+                    return false;
+                }
+            }
+        }
+        
+        // 敌方子弹与玩家碰撞
+        if (bullet.isEnemy && bullet.active && checkCollision(bullet, player)) {
+            bullet.active = false;
+            player.takeDamage(10);
+            return false;
+        }
+        
+        return bullet.active;
+    });
+    
+    // 回收子弹到对象池
+    bullets.forEach(bullet => {
+        if (!bullet.active) {
+            returnToPool(bulletPool, bullet, MAX_POOL_SIZE);
+        }
+    });
+    bullets = bullets.filter(b => b.active);
+    
+    // 更新和绘制敌机
+    enemies = enemies.filter(enemy => {
+        enemy.update(deltaTime);
+        enemy.draw();
+        
+        // 敌机与玩家碰撞
+        if (enemy.active && checkCollision(enemy, player)) {
+            enemy.destroy();
+            player.takeDamage(20);
+            return false;
+        }
+        
+        return enemy.active;
+    });
+    
+    // 回收敌机到对象池
+    enemies.forEach(enemy => {
+        if (!enemy.active) {
+            returnToPool(enemyPool, enemy, MAX_POOL_SIZE);
+        }
+    });
+    enemies = enemies.filter(e => e.active);
+    
+    // 更新和绘制道具
+    powerUps = powerUps.filter(powerUp => {
+        powerUp.update();
+        powerUp.draw();
+        
+        // 道具与玩家碰撞
+        if (powerUp.active && checkCollision(powerUp, player)) {
+            powerUp.collect();
+            return false;
+        }
+        
+        return powerUp.active;
+    });
+    
+    // 更新和绘制粒子
+    particles = particles.filter(particle => {
+        particle.update();
+        particle.draw();
+        return particle.active;
+    });
+    
+    // 回收粒子到对象池
+    particles.forEach(particle => {
+        if (!particle.active) {
+            returnToPool(particlePool, particle, MAX_POOL_SIZE);
+        }
+    });
+    particles = particles.filter(p => p.active);
+    
+    // 更新 HUD
+    updateHUD();
+    
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+// ========================================
+// UI 更新
+// ========================================
+function updateHUD() {
+    document.getElementById('scoreDisplay').textContent = score;
+    document.getElementById('highScoreDisplay').textContent = highScore;
+    document.getElementById('waveDisplay').textContent = wave;
+    document.getElementById('healthFill').style.width = `${(player.health / player.maxHealth) * 100}%`;
+    document.getElementById('shieldDisplay').textContent = player.shield ? '激活' : '无';
+    document.getElementById('bombCount').textContent = bombCount;
+    
+    // 更新炸弹按钮状态
+    const bombButton = document.getElementById('bombButton');
+    if (currentState === GameState.PLAYING && bombCount > 0) {
+        bombButton.style.display = 'flex';
+        bombButton.disabled = false;
+    } else {
+        bombButton.style.display = 'none';
+    }
+}
+
+function useBomb() {
+    if (currentState !== GameState.PLAYING || bombCount <= 0) return;
+    
+    bombCount--;
+    playSound('bomb_use');
+    
+    // 摧毁所有小敌机（不包括BOSS）
+    let enemiesDestroyed = 0;
+    enemies.forEach(enemy => {
+        if (enemy.active && enemy.type !== 'boss') {
+            enemy.destroy();
+            enemiesDestroyed++;
+        }
+    });
+    
+    // 创建大爆炸特效
+    if (enemiesDestroyed > 0) {
+        createExplosion(canvas.width / 2, canvas.height / 2, '#ffff00', 80);
+    }
+    
+    updateHUD();
+}
+
+function showScreen(screenId) {
+    document.querySelectorAll('.ui-overlay').forEach(screen => {
+        screen.classList.add('hidden');
+    });
+    document.getElementById(screenId).classList.remove('hidden');
+    
+    if (screenId === 'startScreen' || screenId === 'gameOverScreen') {
+        document.getElementById('gameHUD').classList.add('hidden');
+    } else if (screenId === 'pauseScreen') {
+        document.getElementById('gameHUD').classList.remove('hidden');
+    }
+}
+
+// ========================================
+// 游戏控制
+// ========================================
+function startGame(diff) {
+    initAudio();
+    difficulty = diff;
+    score = 0;
+    wave = 1;
+    enemiesKilled = 0;
+    enemiesPerWave = 10;
+    bossSpawned = false;
+    bombCount = 3; // 重置炸弹数量
+    
+    // 重置难度设置
+    difficultySettings.easy = { enemySpeed: 1, enemySpawnRate: 2000, playerHealth: 100, enemyHealth: 1 };
+    difficultySettings.normal = { enemySpeed: 1.5, enemySpawnRate: 1500, playerHealth: 80, enemyHealth: 1.5 };
+    difficultySettings.hard = { enemySpeed: 2, enemySpawnRate: 1000, playerHealth: 60, enemyHealth: 2 };
+    
+    // 创建玩家
+    player = new Player();
+    player.health = difficultySettings[difficulty].playerHealth;
+    player.maxHealth = difficultySettings[difficulty].playerHealth;
+    
+    // 清空对象数组
+    bullets = [];
+    enemies = [];
+    powerUps = [];
+    particles = [];
+    
+    // 初始化星空
+    initStars();
+    
+    currentState = GameState.PLAYING;
+    showScreen('gameHUD');
+    lastTime = Date.now();
+    gameLoop(lastTime);
+}
+
+function pauseGame() {
+    if (currentState === GameState.PLAYING) {
+        currentState = GameState.PAUSED;
+        cancelAnimationFrame(animationId);
+        showScreen('pauseScreen');
+    }
+}
+
+function resumeGame() {
+    if (currentState === GameState.PAUSED) {
+        currentState = GameState.PLAYING;
+        showScreen('gameHUD');
+        lastTime = Date.now();
+        gameLoop(lastTime);
+    }
+}
+
+function gameOver() {
+    currentState = GameState.GAMEOVER;
+    cancelAnimationFrame(animationId);
+    
+    // 更新最高分
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('planeWarHighScore', highScore);
+    }
+    
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalHighScore').textContent = highScore;
+    showScreen('gameOverScreen');
+}
+
+function restartGame() {
+    startGame(difficulty);
+}
+
+// ========================================
+// 事件监听
+// ========================================
+document.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    
+    // 暂停
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (currentState === GameState.PLAYING) {
+            pauseGame();
+        } else if (currentState === GameState.PAUSED) {
+            resumeGame();
+        }
+    }
+    
+    // 开始/重新开始
+    if (e.code === 'Enter') {
+        if (currentState === GameState.START || currentState === GameState.GAMEOVER) {
+            startGame('normal');
+        }
+    }
+    
+    // 使用炸弹
+    if (e.code === 'KeyB') {
+        if (currentState === GameState.PLAYING) {
+            useBomb();
+        }
+    }
+});
+
+document.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+// 触摸控制
+canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    isTouch = true;
+    const touch = e.touches[0];
+    const rect = canvas.getBoundingClientRect();
+    mouseX = (touch.clientX - rect.left) * (canvas.width / rect.width);
+    mouseY = (touch.clientY - rect.top) * (canvas.height / rect.height);
+    
+    // 移动端自动射击
+    if (player && currentState === GameState.PLAYING) {
+        player.autoShoot = true;
+    }
+});
+
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (isTouch) {
+        const touch = e.touches[0];
+        const rect = canvas.getBoundingClientRect();
+        mouseX = (touch.clientX - rect.left) * (canvas.width / rect.width);
+        mouseY = (touch.clientY - rect.top) * (canvas.height / rect.height);
+    }
+});
+
+canvas.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    isTouch = false;
+    if (player) {
+        player.autoShoot = false;
+    }
+});
+
+// 鼠标控制（用于测试）
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+    mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+});
+
+// 初始化
+window.onload = () => {
+    initStars();
+    
+    // 更新开始界面的最高分
+    document.getElementById('startHighScore').textContent = highScore;
+    
+    // 绘制初始背景
+    function drawInitialBackground() {
+        ctx.fillStyle = '#0a0a1a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        stars.forEach(star => {
+            star.update();
+            star.draw();
+        });
+        
+        requestAnimationFrame(drawInitialBackground);
+    }
+    
+    drawInitialBackground();
+};
+
+// 防止页面滚动
+document.body.addEventListener('touchmove', (e) => {
+    if (currentState === GameState.PLAYING) {
+        e.preventDefault();
+    }
+}, { passive: false });
+</script>
+</body>
+</html>
